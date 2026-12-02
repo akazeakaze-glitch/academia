@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $mensagem_erro = "Erro ao cadastrar avaliação: " . $e->getMessage();
         }
     } else {
-        $mensagem_erro = "Por favor, selecione o aluno e informe o peso.";
+        $mensagem_erro = "Por favor, selecione um aluno da lista e informe o peso.";
     }
 }
 ?>
@@ -75,6 +75,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .form-control, .form-select { background-color: #121212; color: #ffffff; border: 1px solid #444; border-radius: 8px; }
         .form-control:focus, .form-select:focus { background-color: #181818; color: #ffffff; border-color: #f97316; box-shadow: none; }
         .form-label { color: #ccc; font-weight: 500; font-size: 0.9rem; }
+
+        /* Estilo da lista de pesquisa de alunos */
+        .aluno-dropdown {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background-color: #181818;
+            border: 1px solid #444;
+            border-radius: 8px;
+            max-height: 230px;
+            overflow-y: auto;
+            z-index: 1050;
+            display: none;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+        }
+        .aluno-opcao {
+            padding: 9px 14px;
+            cursor: pointer;
+            color: #ffffff;
+            border-bottom: 1px solid #262626;
+            transition: background-color 0.15s;
+        }
+        .aluno-opcao:last-child { border-bottom: none; }
+        .aluno-opcao:hover { background-color: #f97316; color: #ffffff; }
+        .aluno-vazio { padding: 10px 14px; color: #888888; font-size: 0.9rem; }
+        .icone-busca-aluno {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #888888;
+            pointer-events: none;
+        }
     </style>
 </head>
 <body>
@@ -120,18 +154,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <?php endif; ?>
 
             <div class="card card-dark p-4">
-                <form method="POST" action="">
+                <form method="POST" action="" id="formAvaliacao">
                     
                     <h5 class="mb-3" style="color: #f97316; border-bottom: 1px solid #333; padding-bottom: 8px;">Dados Gerais</h5>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label for="aluno_id" class="form-label">Aluno *</label>
-                            <select class="form-select" id="aluno_id" name="aluno_id" required>
-                                <option value="">Selecione um aluno...</option>
-                                <?php foreach ($alunos as $a): ?>
-                                    <option value="<?= $a['id'] ?>"><?= htmlspecialchars($a['nome']) ?></option>
-                                <?php endforeach; ?>
-                            </select>
+                            <label for="busca_aluno" class="form-label">Aluno *</label>
+                            <div class="position-relative" id="containerBuscaAluno">
+                                <input type="text" class="form-control pe-5" id="busca_aluno" placeholder="Digite o nome ou clique para selecionar..." autocomplete="off" required>
+                                <i class="bi bi-search icone-busca-aluno"></i>
+                                <input type="hidden" id="aluno_id" name="aluno_id">
+
+                                <div class="aluno-dropdown" id="listaAlunosDropdown">
+                                    <?php foreach ($alunos as $a): ?>
+                                        <div class="aluno-opcao" data-id="<?= $a['id'] ?>" data-nome="<?= htmlspecialchars($a['nome']) ?>">
+                                            <?= htmlspecialchars($a['nome']) ?>
+                                        </div>
+                                    <?php endforeach; ?>
+                                    <div class="aluno-vazio" id="alunoNaoEncontrado" style="display: none;">
+                                        Nenhum aluno encontrado.
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                         <div class="col-md-6">
                             <label for="data_avaliacao" class="form-label">Data da Avaliação *</label>
@@ -191,6 +235,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
         </div>
     </div>
+
+    <script>
+        const inputBusca = document.getElementById('busca_aluno');
+        const inputAlunoId = document.getElementById('aluno_id');
+        const dropdown = document.getElementById('listaAlunosDropdown');
+        const opcoes = document.querySelectorAll('.aluno-opcao');
+        const msgVazio = document.getElementById('alunoNaoEncontrado');
+        const container = document.getElementById('containerBuscaAluno');
+
+        function normalizarTexto(texto) {
+            return texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function filtrarAlunos(termo) {
+            const busca = normalizarTexto(termo);
+            let encontrados = 0;
+
+            opcoes.forEach(opcao => {
+                const nome = normalizarTexto(opcao.dataset.nome);
+                if (nome.includes(busca)) {
+                    opcao.style.display = 'block';
+                    encontrados++;
+                } else {
+                    opcao.style.display = 'none';
+                }
+            });
+
+            msgVazio.style.display = encontrados === 0 ? 'block' : 'none';
+            dropdown.style.display = 'block';
+        }
+
+        inputBusca.addEventListener('focus', () => {
+            filtrarAlunos(inputBusca.value);
+        });
+
+        inputBusca.addEventListener('input', () => {
+            inputAlunoId.value = '';
+            inputBusca.setCustomValidity('Selecione um aluno válido da lista.');
+            filtrarAlunos(inputBusca.value);
+        });
+
+        opcoes.forEach(opcao => {
+            opcao.addEventListener('click', () => {
+                inputBusca.value = opcao.dataset.nome;
+                inputAlunoId.value = opcao.dataset.id;
+                inputBusca.setCustomValidity('');
+                dropdown.style.display = 'none';
+            });
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!container.contains(e.target)) {
+                dropdown.style.display = 'none';
+            }
+        });
+    </script>
 
 </body>
 </html>
